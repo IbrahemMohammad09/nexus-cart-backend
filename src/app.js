@@ -23,13 +23,13 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 
 //Test Root Route
-app.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message:
-      "Welcome to Nexus Cart Backend API (Multi-Vendor & Multi-Language Core)",
-  });
-});
+// app.get("/", (req, res) => {
+//   res.status(200).json({
+//     success: true,
+//     message:
+//       "Welcome to Nexus Cart Backend API (Multi-Vendor & Multi-Language Core)",
+//   });
+// });
 
 // Handle 404 Undefined Routes
 app.use((req, res, next) => {
