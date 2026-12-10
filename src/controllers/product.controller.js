@@ -38,7 +38,7 @@ const getAllProducts = async (req, res) => {
         const skip = (pageNum - 1) * limitNum;
 
         const [products, total] = await Promise.all([
-            product.find(filter)
+            Product.find(filter)
                 .populate('vendor', 'name email role')
                 .sort({ creatAt: -1 })
                 .skip(skip)
@@ -121,7 +121,7 @@ const createProduct = async (req, res) => {
             isActive,
         });
 
-        const populatedProduct = await product.papulate('vendor', 'name email role');
+        const populatedProduct = await product.populate('vendor', 'name email role');
 
         res.status(201).json({
             success: true,
@@ -237,7 +237,7 @@ const updateProduct = async (req, res) => {
 
 const deleteProduct = async (req, res) => {
     try {
-        const { id } = req.params();
+        const { id } = req.params;
 
         if (!isValidObjectId(id)) {
             return res.status(400).json({

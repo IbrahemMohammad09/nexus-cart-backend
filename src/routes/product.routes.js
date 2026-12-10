@@ -7,7 +7,7 @@ const { protect } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 
 router.get('/', getAllProducts);
-router.get('./:id', getProductById);
+router.get('/:id', getProductById);
 
 router.post('/', protect, authorize('vendor', 'admin'), createProduct);
 router.patch('/:id', protect, authorize('vendor', 'admin'), updateProduct);
