@@ -9,12 +9,12 @@ const cartItemSchema = new mongoose.Schema(
         },
         quantity: {
             type: Number,
-            requried: [true, "Quantity is required"],
+            required: [true, "Quantity is required"],
             min: [1, "Quantity must be at least 1"],
             default: 1
         },
     },
-    { id: false }
+    { _id: false }
 )
 
 const cartSchema = new mongoose.Schema(
