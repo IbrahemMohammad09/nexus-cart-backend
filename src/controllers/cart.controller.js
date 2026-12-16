@@ -75,8 +75,76 @@ const getCart = async (req, res) => {
     }
 };
 
+const addToCart = async (req, res) => {
+    try {
+        const { productId, quantiy = 1 } = req.body;
+        const qty = Number(quantiy);
+
+        if (!productId || !isValidObjectId(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid product ID',
+            });
+        }
+
+        if (!Number.isInteger(qty) || qty < 1) {
+            return res.status(400).json({
+                success: false,
+                message: 'Quantity must be a positive integer',
+            });
+        }
+
+        const product = await Product.findById(productId);
+        if (!product || product.isActive) {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not found or unavailable',
+            })
+        }
+
+        let cart = await Cart.findOne({ user: req.user._id });
+        if (!cart) {
+            cart = await Cart.create({ user: req.user._id, items: [] });
+        }
+
+        const existingItemIndex = cart.items.findIndex(
+            (item) => item.product.toString() === productId
+        )
+
+        const nextQuantity = existingItemIndex > -1 ? cart.items[existingItemIndex].quantity + qty : qty;
+
+        if (nextQuantity > product.stock) {
+            return res.status(400).json({
+                success: false,
+                message: `Cannot add ${qty} items to cart. Only ${product.stock} items in stock.`,
+            });
+        }
+
+        if (existingItemIndex > -1) {
+            cart.items[existingItemIndex].quantity = nextQuantity;
+        } else {
+            cart.items.push({ product: productId, quantity: qty });
+        }
+
+        await cart.save();
+        const cartData = await fromatCartResponse(req.user._id);
+
+        res.status(200).json({
+            success: true,
+            message: 'Product added to cart successfully',
+            data: cartData,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Server error',
+            error: error.message,
+        });
+    }
+};
 
 
 module.exports = {
     getCart,
+    addToCart,
 };
