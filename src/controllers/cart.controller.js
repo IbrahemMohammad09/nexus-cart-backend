@@ -264,9 +264,37 @@ const removeCartItem = async (req, res) => {
     }
 }
 
+const clearCart = async (req, res) => {
+    try {
+        let cart = await Cart.findOne({ user: req.user._id });
+
+        if (!cart) {
+            cart = await Cart.create({ user: req.user._id, items: [] });
+        } else {
+            cart.items = [];
+            await cart.save();
+        }
+
+        const cartData = await formatCartResponse(req.user._id);
+
+        res.status(200).json({
+            success: true,
+            message: 'Cart cleared successfully',
+            data: cartData,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Server error',
+            error: error.message,
+        });
+    }
+};
+
 module.exports = {
     getCart,
     addToCart,
     updateCartItem,
     removeCartItem,
+    clearCart,
 };
