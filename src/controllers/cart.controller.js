@@ -143,8 +143,82 @@ const addToCart = async (req, res) => {
     }
 };
 
+const updateCartItem = async (req, res) => {
+    try {
+        const { productId } = req.params;
+        const qty = Number(req.body.quantity);
+
+        if (!isValidObjectId(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid product ID format',
+            });
+        }
+
+        if (!Number.isInteger(qty) || qty < 1) {
+            return res.status(400).json({
+                success: false,
+                message: 'Quantity must be a non-negative integer',
+            })
+        }
+
+        const cart = await Cart.findOne({ user: req.user._id });
+        if (!cart) {
+            return res.status(404).json({
+                success: false,
+                message: 'Cart not found',
+            });
+        }
+
+        const itemIndex = cart.items.findIndex((item) => item.product.toSting() === productId);
+        if (itemIndex === -1) {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not found in cart',
+            });
+        }
+
+        if (qty === 0) {
+            cart.items.splice(itemIndex, 1);
+        } else {
+            const product = await Product.findById(productId);
+            if (!product || !product.isActive) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Product not found or unavailable',
+                });
+            }
+
+            if (qty > product.stock) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Insufficient stock. Available stock: ${product.stock}`,
+                });
+            }
+
+            cart.items[itemIndex].quantity = qty;
+        }
+
+        await cart.save();
+        const cartData = await fromatCartResponse(req.user._id);
+
+        res.status(200).json({
+            success: true,
+            message: 'Cart updated successfully',
+            data: cartData,
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Server error',
+            error: error.message,
+        });
+    }
+};
 
 module.exports = {
     getCart,
     addToCart,
+    updateCartItem,
 };
