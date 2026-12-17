@@ -14,7 +14,7 @@ const populateCart = (query) =>
         },
     });
 
-const fromatCartResponse = async (userId) => {
+const formatCartResponse = async (userId) => {
     let cart = await populateCart(Cart.findOne({ user: userId }));
 
     if (!cart) {
@@ -61,7 +61,7 @@ const fromatCartResponse = async (userId) => {
 
 const getCart = async (req, res) => {
     try {
-        const cartData = await fromatCartResponse(req.user._id);
+        const cartData = await formatCartResponse(req.user._id);
         res.status(200).json({
             success: true,
             data: cartData,
@@ -127,7 +127,7 @@ const addToCart = async (req, res) => {
         }
 
         await cart.save();
-        const cartData = await fromatCartResponse(req.user._id);
+        const cartData = await formatCartResponse(req.user._id);
 
         res.status(200).json({
             success: true,
@@ -200,7 +200,7 @@ const updateCartItem = async (req, res) => {
         }
 
         await cart.save();
-        const cartData = await fromatCartResponse(req.user._id);
+        const cartData = await formatCartResponse(req.user._id);
 
         res.status(200).json({
             success: true,
@@ -217,8 +217,56 @@ const updateCartItem = async (req, res) => {
     }
 };
 
+const removeCartItem = async (req, res) => {
+    try {
+        const { productId } = req.params;
+
+        if (!isValidObjectId(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid product ID format',
+            });
+        }
+
+        const cart = await Cart.findOne({ user: req.user._id });
+        if (!cart) {
+            return res.status(404).json({
+                success: false,
+                message: 'Cart not found',
+            });
+        }
+
+        const initialLength = cart.items.length;
+        cart.items = cart.items.filter((item) => item.product.toString() !== productId);
+
+        if (cart.items.length === initialLength) {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not found in cart',
+            });
+        }
+
+        await cart.save();
+        const cartData = await formatCartResponse(req.user._id);
+
+        res.status(200).json({
+            success: true,
+            message: 'Product removed from cart successfully',
+            data: cartData,
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Server error',
+            error: error.message,
+        });
+    }
+}
+
 module.exports = {
     getCart,
     addToCart,
     updateCartItem,
+    removeCartItem,
 };
