@@ -1,5 +1,7 @@
+// Import Mongoose to define the order schemas.
 const mongoose = require('mongoose');
 
+// Define a schema for storing product text in multiple languages.
 const localizedTextSnapshotSchema = new mongoose.Schema(
     {
         en: {
@@ -13,9 +15,11 @@ const localizedTextSnapshotSchema = new mongoose.Schema(
             trim: true
         }
     },
+    // Prevent Mongoose from creating an _id for this subdocument.
     { _id: false }
 );
 
+// Define the schema for each item inside an order.
 const orderItemSchema = new mongoose.Schema(
     {
         product: {
@@ -49,9 +53,11 @@ const orderItemSchema = new mongoose.Schema(
             min: [0, 'Item total cannot be negative'],
         },
     },
+    // Prevent Mongoose from creating an _id for each order item.
     { _id: false }
 );
 
+// Define the schema for the customer's shipping address.
 const shippingAddressSchema = new mongoose.Schema(
     {
         fullName: {
@@ -85,9 +91,11 @@ const shippingAddressSchema = new mongoose.Schema(
             trim: true
         },
     },
+    // Prevent Mongoose from creating an _id for the address.
     { _id: false }
 );
 
+// Define the main order schema.
 const orderSchema = new mongoose.Schema(
     {
         customer: {
@@ -104,6 +112,7 @@ const orderSchema = new mongoose.Schema(
         },
         items: {
             type: [orderItemSchema],
+            // Ensure that every order contains at least one item.
             validate: {
                 validator: (val) => Array.isArray(val) && val.length > 0,
                 message: 'Order must contain at least one item',
@@ -120,6 +129,7 @@ const orderSchema = new mongoose.Schema(
         },
         status: {
             type: String,
+            // Restrict the order status to the listed values.
             enum: [
                 'pending',
                 'confirmed',
@@ -133,6 +143,7 @@ const orderSchema = new mongoose.Schema(
         },
         paymentMethod: {
             type: String,
+            // Allow only the supported payment methods.
             enum: ['cash_on_delivery', 'card', 'online'],
             default: 'cash_on_delivery',
         },
@@ -155,8 +166,10 @@ const orderSchema = new mongoose.Schema(
         },
     },
     {
+        // Automatically add createdAt and updatedAt fields.
         timestamps: true,
     }
 )
 
+// Create and export the Order model.
 module.exports = mongoose.model('Order', orderSchema);

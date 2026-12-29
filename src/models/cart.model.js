@@ -1,5 +1,7 @@
+// Import Mongoose to define the cart schemas.
 const mongoose = require('mongoose');
 
+// Define the schema for each item inside the cart.
 const cartItemSchema = new mongoose.Schema(
     {
         product: {
@@ -14,9 +16,11 @@ const cartItemSchema = new mongoose.Schema(
             default: 1
         },
     },
+    // Prevent Mongoose from creating an _id for each cart item.
     { _id: false }
 )
 
+// Define the main cart schema.
 const cartSchema = new mongoose.Schema(
     {
         user: {
@@ -32,8 +36,10 @@ const cartSchema = new mongoose.Schema(
         }
     },
     {
+        // Automatically add createdAt and updatedAt fields.
         timestamps: true,
     }
 )
 
+// Create and export the Cart model.
 module.exports = mongoose.model('Cart', cartSchema);

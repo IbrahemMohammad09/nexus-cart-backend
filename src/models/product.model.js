@@ -1,5 +1,7 @@
+// Import Mongoose to define the product schema.
 const mongoose = require('mongoose');
 
+// Define a schema for product text in multiple languages.
 const localizedTextSchema = new mongoose.Schema(
     {
         en: {
@@ -13,9 +15,11 @@ const localizedTextSchema = new mongoose.Schema(
             trim: true,
         },
     },
+    // Prevent Mongoose from creating an _id for this subdocument.
     { _id: false }
 );
 
+// Define the main product schema.
 const productSchema = new mongoose.Schema(
     {
         vendor: {
@@ -59,8 +63,10 @@ const productSchema = new mongoose.Schema(
         },
     },
     {
+        // Automatically add createdAt and updatedAt fields.
         timestamps: true,
     }
 );
 
+// Create and export the Product model.
 module.exports = mongoose.model('Product', productSchema);

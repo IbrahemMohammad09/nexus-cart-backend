@@ -1,12 +1,15 @@
 const User = require("../models/user.model")
 const mongoose = require('mongoose');
 
+// Check if an ID is a valid MongoDB ObjectId.
 const isValidObjectId = (id) => mongoose.isValidObjectId(id);
 
+// Get a user by ID.
 const getUserById = async (req, res) => {
     try {
         const { id } = req.params;
 
+        // Validate user ID.
         if (!isValidObjectId(id)) {
             return res.status(400).json({
                 success: false,
@@ -14,6 +17,7 @@ const getUserById = async (req, res) => {
             });
         }
 
+        // Find the user without the password field.
         const user = await User.findById(id).select('-password');
 
         if (!user) {
@@ -28,6 +32,7 @@ const getUserById = async (req, res) => {
             data: user
         });
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: "Server Error",
@@ -36,10 +41,12 @@ const getUserById = async (req, res) => {
     }
 }
 
+// Update a user by ID.
 const updateUserById = async (req, res) => {
     try {
         const { id } = req.params;
 
+        // Validate user ID.
         if (!isValidObjectId(id)) {
             return res.status(400).json({
                 success: false,
@@ -47,6 +54,7 @@ const updateUserById = async (req, res) => {
             });
         }
 
+        // Find the user.
         const user = await User.findById(id);
 
         if (!user) {
@@ -58,10 +66,12 @@ const updateUserById = async (req, res) => {
 
         const { name, email, password, role, language, ...extraFields } = req.body
 
+        // Update the user's name.
         if (name !== undefined) {
             user.name = name;
         }
 
+        // Check if the email is already in use.
         if (email !== undefined && email !== user.email) {
             const emailExists = await User.findOne({ email });
             if (emailExists) {
@@ -73,6 +83,7 @@ const updateUserById = async (req, res) => {
             user.email = email
         }
 
+        // Validate and update the user's role.
         if (role !== undefined) {
             const allowedRoles = ['customer', 'vendor', 'admin', 'delivery'];
             if (!allowedRoles.includes(role)) {
@@ -84,6 +95,7 @@ const updateUserById = async (req, res) => {
             user.role = role
         }
 
+        // Validate and update the user's language.
         if (language !== undefined) {
             if (!['en', 'de'].includes(language)) {
                 return res.status(400).json({
@@ -94,6 +106,7 @@ const updateUserById = async (req, res) => {
             user.language = language
         }
 
+        // Validate and update the password.
         if (password !== undefined) {
             if (password < 6) {
                 return res.status(400).json({
@@ -104,6 +117,7 @@ const updateUserById = async (req, res) => {
             user.password = password
         }
 
+        // Update additional fields except protected fields.
         const disallowedKeys = ['_id', 'createdAt', 'updatedAt', '__v'];
         for (const [key, value] of Object.entries(extraFields)) {
             if (!disallowedKeys.includes(key) && value !== undefined) {
@@ -113,6 +127,7 @@ const updateUserById = async (req, res) => {
 
         await user.save();
 
+        // Get the updated user without the password.
         const updatedUser = await User.findById(user._id).select('-password');
 
         res.status(200).json({
@@ -122,6 +137,7 @@ const updateUserById = async (req, res) => {
         })
 
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server Error',
@@ -130,10 +146,12 @@ const updateUserById = async (req, res) => {
     }
 }
 
+// Delete a user by ID.
 const deleteUserById = async (req, res) => {
     try {
         const { id } = req.params
 
+        // Validate user ID.
         if (!isValidObjectId(id)) {
             return res.status(400).json({
                 success: false,
@@ -141,6 +159,7 @@ const deleteUserById = async (req, res) => {
             })
         }
 
+        // Prevent admins from deleting their own account.
         if (req.user._id.toString() === id) {
             return res.status(400).json({
                 success: false,
@@ -148,6 +167,7 @@ const deleteUserById = async (req, res) => {
             })
         }
 
+        // Delete the user without returning the password.
         const deletedUser = await User.findByIdAndDelete(id).select('-password')
 
         if (!deletedUser) {
@@ -163,6 +183,7 @@ const deleteUserById = async (req, res) => {
             data: deletedUser,
         })
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server Error',
@@ -171,8 +192,10 @@ const deleteUserById = async (req, res) => {
     }
 }
 
+// Update the current user's profile.
 const updateProfile = async (req, res) => {
     try {
+        // Find the currently logged-in user.
         const user = await User.findById(req.user._id);
 
         if (!user) {
@@ -184,10 +207,12 @@ const updateProfile = async (req, res) => {
 
         const { name, email, password, language, role, ...extraFields } = req.body;
 
+        // Update the user's name.
         if (name !== undefined) {
             user.name = name;
         }
 
+        // Check if the new email is already in use.
         if (email !== undefined && email !== user.email) {
             const emailExists = await User.findOne({ email });
             if (emailExists) {
@@ -199,6 +224,7 @@ const updateProfile = async (req, res) => {
             user.email = email;
         }
 
+        // Validate and update the user's language.
         if (language !== undefined) {
             if (!['en', 'de'].includes(language)) {
                 return res.status(400).json({
@@ -209,6 +235,7 @@ const updateProfile = async (req, res) => {
             user.language = language;
         }
 
+        // Validate and update the password.
         if (password !== undefined) {
             if (password.length < 6) {
                 return res.status(400).json({
@@ -219,6 +246,7 @@ const updateProfile = async (req, res) => {
             user.password = password;
         }
 
+        // Only admins can change user roles.
         if (role !== undefined) {
             if (req.user.role !== 'admin') {
                 return res.status(403).json({
@@ -229,6 +257,7 @@ const updateProfile = async (req, res) => {
             user.role = role
         }
 
+        // Update additional fields except protected fields.
         const disallowedKeys = ['_id', 'createdAt', 'updatedAt', '__v'];
         for (const [key, value] of Object.entries(extraFields)) {
             if (!disallowedKeys.includes(key) && value !== undefined) {
@@ -238,6 +267,7 @@ const updateProfile = async (req, res) => {
 
         await user.save();
 
+        // Get the updated user without the password.
         const updateUser = await User.findById(user._id).select('-password')
 
         res.status(200).json({
@@ -246,6 +276,7 @@ const updateProfile = async (req, res) => {
             data: updateUser,
         })
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server Error',
@@ -254,6 +285,7 @@ const updateProfile = async (req, res) => {
     }
 }
 
+// Get all users without their passwords.
 const getAllUsers = async (req, res) => {
     try {
         const users = await User.find().select('-password').sort({ createdAt: -1 })
@@ -264,6 +296,7 @@ const getAllUsers = async (req, res) => {
             data: users,
         })
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: "Server Error",
@@ -272,6 +305,7 @@ const getAllUsers = async (req, res) => {
     }
 }
 
+// Export user controllers.
 module.exports = {
     updateProfile,
     getAllUsers,

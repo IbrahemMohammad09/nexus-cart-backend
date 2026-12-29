@@ -2,8 +2,10 @@ const mongoose = require('mongoose');
 const Cart = require("../models/cart.model");
 const Product = require("../models/product.model");
 
+// Check if an ID is a valid MongoDB ObjectId.
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
+// Populate product and vendor details in the cart.
 const populateCart = (query) =>
     query.populate({
         path: 'items.product',
@@ -14,14 +16,17 @@ const populateCart = (query) =>
         },
     });
 
+// Format cart data and calculate totals.
 const formatCartResponse = async (userId) => {
     let cart = await populateCart(Cart.findOne({ user: userId }));
 
+    // Create an empty cart if none exists.
     if (!cart) {
         cart = await Cart.create({ user: userId, items: [] });
         cart = await populateCart(Cart.findById(cart._id))
     }
 
+    // Remove unavailable or inactive products.
     const validItems = cart.items.filter((item) => item.product && item.product.isActive);
     if (validItems.length !== cart.items.length) {
         cart.items = validItems.map((item) => ({
@@ -32,6 +37,7 @@ const formatCartResponse = async (userId) => {
         cart = await populateCart(Cart.findById(cart._id));
     }
 
+    // Calculate total quantity and subtotal.
     let totalItems = 0;
     let subtotal = 0;
 
@@ -59,6 +65,7 @@ const formatCartResponse = async (userId) => {
     };
 };
 
+// Get the current user's cart.
 const getCart = async (req, res) => {
     try {
         const cartData = await formatCartResponse(req.user._id);
@@ -67,6 +74,7 @@ const getCart = async (req, res) => {
             data: cartData,
         });
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server error',
@@ -75,11 +83,13 @@ const getCart = async (req, res) => {
     }
 };
 
+// Add a product to the cart.
 const addToCart = async (req, res) => {
     try {
         const { productId, quantity = 1 } = req.body;
         const qty = Number(quantity);
 
+        // Validate product ID.
         if (!productId || !isValidObjectId(productId)) {
             return res.status(400).json({
                 success: false,
@@ -87,6 +97,7 @@ const addToCart = async (req, res) => {
             });
         }
 
+        // Validate product quantity.
         if (!Number.isInteger(qty) || qty < 1) {
             return res.status(400).json({
                 success: false,
@@ -94,6 +105,7 @@ const addToCart = async (req, res) => {
             });
         }
 
+        // Check if the product exists and is active.
         const product = await Product.findById(productId);
         if (!product || !product.isActive) {
             return res.status(404).json({
@@ -102,17 +114,21 @@ const addToCart = async (req, res) => {
             })
         }
 
+        // Find or create the user's cart.
         let cart = await Cart.findOne({ user: req.user._id });
         if (!cart) {
             cart = await Cart.create({ user: req.user._id, items: [] });
         }
 
+        // Check if the product already exists in the cart.
         const existingItemIndex = cart.items.findIndex(
             (item) => item.product.toString() === productId
         )
 
+        // Calculate the updated quantity.
         const nextQuantity = existingItemIndex > -1 ? cart.items[existingItemIndex].quantity + qty : qty;
 
+        // Check available stock.
         if (nextQuantity > product.stock) {
             return res.status(400).json({
                 success: false,
@@ -120,6 +136,7 @@ const addToCart = async (req, res) => {
             });
         }
 
+        // Update the existing item or add a new one.
         if (existingItemIndex > -1) {
             cart.items[existingItemIndex].quantity = nextQuantity;
         } else {
@@ -135,6 +152,7 @@ const addToCart = async (req, res) => {
             data: cartData,
         });
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server error',
@@ -143,11 +161,13 @@ const addToCart = async (req, res) => {
     }
 };
 
+// Update the quantity of a cart item.
 const updateCartItem = async (req, res) => {
     try {
         const { productId } = req.params;
         const qty = Number(req.body.quantity);
 
+        // Validate product ID.
         if (!isValidObjectId(productId)) {
             return res.status(400).json({
                 success: false,
@@ -155,6 +175,7 @@ const updateCartItem = async (req, res) => {
             });
         }
 
+        // Validate the new quantity.
         if (!Number.isInteger(qty) || qty < 0) {
             return res.status(400).json({
                 success: false,
@@ -162,6 +183,7 @@ const updateCartItem = async (req, res) => {
             });
         }
 
+        // Find the user's cart.
         const cart = await Cart.findOne({ user: req.user._id });
 
         if (!cart) {
@@ -171,6 +193,7 @@ const updateCartItem = async (req, res) => {
             });
         }
 
+        // Find the product in the cart.
         const itemIndex = cart.items.findIndex(
             (item) => item.product.toString() === productId
         );
@@ -182,9 +205,11 @@ const updateCartItem = async (req, res) => {
             });
         }
 
+        // Remove the item if the quantity is zero.
         if (qty === 0) {
             cart.items.splice(itemIndex, 1);
         } else {
+            // Check if the product is available.
             const product = await Product.findById(productId);
 
             if (!product || !product.isActive) {
@@ -194,6 +219,7 @@ const updateCartItem = async (req, res) => {
                 });
             }
 
+            // Check if the requested quantity is in stock.
             if (qty > product.stock) {
                 return res.status(400).json({
                     success: false,
@@ -201,6 +227,7 @@ const updateCartItem = async (req, res) => {
                 });
             }
 
+            // Update the item quantity.
             cart.items[itemIndex].quantity = qty;
         }
 
@@ -215,6 +242,7 @@ const updateCartItem = async (req, res) => {
         });
 
     } catch (error) {
+        // Handle server errors.
         return res.status(500).json({
             success: false,
             message: 'Server error',
@@ -223,10 +251,12 @@ const updateCartItem = async (req, res) => {
     }
 };
 
+// Remove a product from the cart.
 const removeCartItem = async (req, res) => {
     try {
         const { productId } = req.params;
 
+        // Validate product ID.
         if (!isValidObjectId(productId)) {
             return res.status(400).json({
                 success: false,
@@ -234,6 +264,7 @@ const removeCartItem = async (req, res) => {
             });
         }
 
+        // Find the user's cart.
         const cart = await Cart.findOne({ user: req.user._id });
         if (!cart) {
             return res.status(404).json({
@@ -242,6 +273,7 @@ const removeCartItem = async (req, res) => {
             });
         }
 
+        // Remove the product and check if it existed.
         const initialLength = cart.items.length;
         cart.items = cart.items.filter((item) => item.product.toString() !== productId);
 
@@ -262,6 +294,7 @@ const removeCartItem = async (req, res) => {
         });
 
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server error',
@@ -270,13 +303,16 @@ const removeCartItem = async (req, res) => {
     }
 }
 
+// Clear all items from the user's cart.
 const clearCart = async (req, res) => {
     try {
         let cart = await Cart.findOne({ user: req.user._id });
 
+        // Create an empty cart if none exists.
         if (!cart) {
             cart = await Cart.create({ user: req.user._id, items: [] });
         } else {
+            // Remove all cart items.
             cart.items = [];
             await cart.save();
         }
@@ -289,14 +325,16 @@ const clearCart = async (req, res) => {
             data: cartData,
         });
     } catch (error) {
+        // Handle server errors.
         res.status(500).json({
             success: false,
             message: 'Server error',
             error: error.message,
         });
     }
-};
+}
 
+// Export cart controllers.
 module.exports = {
     getCart,
     addToCart,
