@@ -77,8 +77,8 @@ const getCart = async (req, res) => {
 
 const addToCart = async (req, res) => {
     try {
-        const { productId, quantiy = 1 } = req.body;
-        const qty = Number(quantiy);
+        const { productId, quantity = 1 } = req.body;
+        const qty = Number(quantity);
 
         if (!productId || !isValidObjectId(productId)) {
             return res.status(400).json({
@@ -95,7 +95,7 @@ const addToCart = async (req, res) => {
         }
 
         const product = await Product.findById(productId);
-        if (!product || product.isActive) {
+        if (!product || !product.isActive) {
             return res.status(404).json({
                 success: false,
                 message: 'Product not found or unavailable',
@@ -155,14 +155,15 @@ const updateCartItem = async (req, res) => {
             });
         }
 
-        if (!Number.isInteger(qty) || qty < 1) {
+        if (!Number.isInteger(qty) || qty < 0) {
             return res.status(400).json({
                 success: false,
                 message: 'Quantity must be a non-negative integer',
-            })
+            });
         }
 
         const cart = await Cart.findOne({ user: req.user._id });
+
         if (!cart) {
             return res.status(404).json({
                 success: false,
@@ -170,7 +171,10 @@ const updateCartItem = async (req, res) => {
             });
         }
 
-        const itemIndex = cart.items.findIndex((item) => item.product.toSting() === productId);
+        const itemIndex = cart.items.findIndex(
+            (item) => item.product.toString() === productId
+        );
+
         if (itemIndex === -1) {
             return res.status(404).json({
                 success: false,
@@ -182,6 +186,7 @@ const updateCartItem = async (req, res) => {
             cart.items.splice(itemIndex, 1);
         } else {
             const product = await Product.findById(productId);
+
             if (!product || !product.isActive) {
                 return res.status(404).json({
                     success: false,
@@ -200,16 +205,17 @@ const updateCartItem = async (req, res) => {
         }
 
         await cart.save();
+
         const cartData = await formatCartResponse(req.user._id);
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: 'Cart updated successfully',
             data: cartData,
-        })
+        });
 
     } catch (error) {
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: 'Server error',
             error: error.message,
