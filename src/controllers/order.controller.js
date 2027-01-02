@@ -150,7 +150,29 @@ const createOrderFromCart = async (req, res) => {
     }
 }
 
+// Get logged-in customer's orders
+const getMyOrders = async (req, res) => {
+    try {
+        const orders = await Order.find({ customer: req.user._id })
+            .populate('items.vendor', 'name email')
+            .populate('deliveryPerson', 'name email')
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            count: orders.length,
+            data: orders,
+        })
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Server Error',
+            error: error.message,
+        });
+    }
+}
 
 module.exports = {
     createOrderFromCart,
+    getMyOrders,
 }
